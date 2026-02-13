@@ -1,8 +1,10 @@
-import { Typography, Card, Button, Space, Progress, Table, Spin, message } from 'antd'
-import { ArrowLeft, CloudDownloadOutlined, FileSearchOutlined } from '@ant-design/icons'
+import { useState } from 'react'
+import { Typography, Card, Button, Space, Progress, Table, Spin, message, Modal } from 'antd'
+import { ArrowLeft, CloudDownloadOutlined, FileSearchOutlined, EyeOutlined } from '@ant-design/icons'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useProject, useProjectDocuments, useCrawlDocuments } from '../hooks/useProjects'
 import { useProjectDocuments as useDocs } from '../hooks/useDocuments'
+import PdfViewer from '../components/PdfViewer'
 import type { Document } from '../services/document'
 
 const { Title, Paragraph } = Typography
@@ -10,6 +12,9 @@ const { Title, Paragraph } = Typography
 export default function ProjectDetail() {
   const navigate = useNavigate()
   const { id: projectId } = useParams()
+  const [previewModalOpen, setPreviewModalOpen] = useState(false)
+  const [previewFileUrl, setPreviewFileUrl] = useState<string>('')
+
   const { data: project, isLoading: projectLoading } = useProject(projectId || '')
   const { data: documentsData, isLoading: docsLoading } = useDocs(projectId || '')
   const crawlDocuments = useCrawlDocuments()
@@ -38,6 +43,20 @@ export default function ProjectDetail() {
         )
       },
     },
+    {
+      title: '操作',
+      key: 'action',
+      render: (_: any, record: Document) => (
+        <Button
+          type="link"
+          icon={<EyeOutlined />}
+          onClick={() => handlePreview(record)}
+          disabled={!record.file_path}
+        >
+          预览
+        </Button>
+      ),
+    },
   ]
 
   const handleCrawl = async () => {
@@ -49,6 +68,14 @@ export default function ProjectDetail() {
       message.success('抓取任务已提交')
     } catch (error) {
       message.error('抓取失败')
+    }
+  }
+
+  const handlePreview = (document: Document) => {
+    if (document.file_path) {
+      // TODO: 获取 PDF 预览 URL
+      setPreviewFileUrl(`/api/v1/documents/${document.id}/preview`)
+      setPreviewModalOpen(true)
     }
   }
 
@@ -90,6 +117,17 @@ export default function ProjectDetail() {
           pagination={false}
         />
       </Card>
+
+      <Modal
+        title="PDF 预览"
+        open={previewModalOpen}
+        onCancel={() => setPreviewModalOpen(false)}
+        footer={null}
+        width={900}
+        style={{ top: 20 }}
+      >
+        <PdfViewer fileUrl={previewFileUrl} />
+      </Modal>
     </div>
   )
 }

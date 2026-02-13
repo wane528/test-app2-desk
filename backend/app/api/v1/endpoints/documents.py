@@ -4,6 +4,7 @@
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
+from fastapi.responses import RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
@@ -49,6 +50,39 @@ async def get_document(
         )
 
     return document
+
+
+@router.get("/{document_id}/preview")
+async def preview_document(
+    document_id: str,
+    db: AsyncSession = Depends(get_db),
+):
+    """预览文档（重定向到预签名URL）"""
+    result = await db.execute(select(Document).where(Document.id == document_id))
+    document = result.scalar_one_or_none()
+
+    if not document:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="文档不存在"
+        )
+
+    if not document.file_path:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="文档文件不存在"
+        )
+
+    # 生成预签名 URL
+    from app.services.storage.minio_client import get_storage
+
+    storage = get_storage()
+    presigned_url = await storage.get_presigned_url(
+        object_name=document.file_path,
+        expires=3600  # 1小时
+    )
+
+    return RedirectResponse(url=presigned_url)
 
 
 @router.post("/project/{project_id}/crawl", response_model=CrawlResponse)
