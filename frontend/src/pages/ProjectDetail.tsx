@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Typography, Card, Button, Space, Progress, Table, Spin, message, Modal, Tag } from 'antd'
-import { ArrowLeft, CloudDownloadOutlined, FileSearchOutlined, EyeOutlined, DatabaseOutlined } from '@ant-design/icons'
+import { ArrowLeft, CloudDownloadOutlined, FileSearchOutlined, EyeOutlined, DatabaseOutlined, BarChartOutlined } from '@ant-design/icons'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useProject, useProjectDocuments, useCrawlDocuments } from '../hooks/useProjects'
 import { useProjectDocuments as useDocs } from '../hooks/useDocuments'
@@ -110,12 +110,20 @@ export default function ProjectDetail() {
           抓取年报
         </Button>
         {hasParsedData && (
-          <Button
-            icon={<DatabaseOutlined />}
-            onClick={() => navigate(`/projects/${projectId}/data-preview`)}
-          >
-            数据预览
-          </Button>
+          <>
+            <Button
+              icon={<DatabaseOutlined />}
+              onClick={() => navigate(`/projects/${projectId}/data-preview`)}
+            >
+              数据预览
+            </Button>
+            <Button
+              icon={<BarChartOutlined />}
+              onClick={() => navigate(`/projects/${projectId}/comparison`)}
+            >
+              同行对比
+            </Button>
+          </>
         )}
         <Button icon={<FileSearchOutlined />} disabled>
           生成报告

@@ -4,6 +4,7 @@ import Layout from './components/Layout'
 import ProjectList from './pages/ProjectList'
 import ProjectDetail from './pages/ProjectDetail'
 import DataPreview from './pages/DataPreview'
+import PeerComparison from './pages/PeerComparison'
 import ReportEdit from './pages/ReportEdit'
 
 const queryClient = new QueryClient({
@@ -24,6 +25,7 @@ function App() {
             <Route index element={<ProjectList />} />
             <Route path="projects/:id" element={<ProjectDetail />} />
             <Route path="projects/:id/data-preview" element={<DataPreview />} />
+            <Route path="projects/:id/comparison" element={<PeerComparison />} />
             <Route path="projects/:id/report" element={<ReportEdit />} />
           </Route>
         </Routes>
