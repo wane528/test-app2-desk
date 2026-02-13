@@ -1,14 +1,21 @@
-import { Typography, Card, Button, Space, Progress, Table } from 'antd'
+import { Typography, Card, Button, Space, Progress, Table, Spin, message } from 'antd'
 import { ArrowLeft, CloudDownloadOutlined, FileSearchOutlined } from '@ant-design/icons'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
+import { useProject, useProjectDocuments, useCrawlDocuments } from '../hooks/useProjects'
+import { useProjectDocuments as useDocs } from '../hooks/useDocuments'
+import type { Document } from '../services/document'
 
 const { Title, Paragraph } = Typography
 
 export default function ProjectDetail() {
   const navigate = useNavigate()
+  const { id: projectId } = useParams()
+  const { data: project, isLoading: projectLoading } = useProject(projectId || '')
+  const { data: documentsData, isLoading: docsLoading } = useDocs(projectId || '')
+  const crawlDocuments = useCrawlDocuments()
 
   const documentColumns = [
-    { title: '公司', dataIndex: 'company_name', key: 'company_name' },
+    { title: '公司', dataIndex: 'company_id', key: 'company_id' },
     { title: '报告期', dataIndex: 'report_period', key: 'report_period' },
     { title: '来源', dataIndex: 'source', key: 'source' },
     {
@@ -33,13 +40,34 @@ export default function ProjectDetail() {
     },
   ]
 
+  const handleCrawl = async () => {
+    try {
+      await crawlDocuments.mutateAsync({
+        projectId: projectId || '',
+        data: { sources: ['CNINFO'] },
+      })
+      message.success('抓取任务已提交')
+    } catch (error) {
+      message.error('抓取失败')
+    }
+  }
+
+  if (projectLoading || docsLoading) {
+    return <Spin size="large" style={{ display: 'block', margin: '50px auto' }} />
+  }
+
   return (
     <div>
       <Space style={{ marginBottom: 16 }}>
         <Button icon={<ArrowLeft />} onClick={() => navigate('/')}>
           返回
         </Button>
-        <Button type="primary" icon={<CloudDownloadOutlined />}>
+        <Button
+          type="primary"
+          icon={<CloudDownloadOutlined />}
+          onClick={handleCrawl}
+          loading={crawlDocuments.isPending}
+        >
           抓取年报
         </Button>
         <Button icon={<FileSearchOutlined />} disabled>
@@ -48,16 +76,16 @@ export default function ProjectDetail() {
       </Space>
 
       <Card title="项目信息" style={{ marginBottom: 16 }}>
-        <Title level={4}>XX公司2024年报分析</Title>
-        <Paragraph>目标公司：浦发银行 (600000)</Paragraph>
-        <Paragraph>年度区间：2021 - 2024</Paragraph>
-        <Paragraph>同行公司：招商银行、工商银行、建设银行</Paragraph>
+        <Title level={4}>{project?.name}</Title>
+        <Paragraph>目标公司代码：{project?.target_company_id}</Paragraph>
+        <Paragraph>年度区间：{project?.year_start} - {project?.year_end}</Paragraph>
+        <Paragraph>同行公司：{(project?.peer_company_codes || []).join(', ')}</Paragraph>
       </Card>
 
       <Card title="文档列表">
         <Table
           columns={documentColumns}
-          // dataSource={documents}
+          dataSource={documentsData?.items || []}
           rowKey="id"
           pagination={false}
         />

@@ -1,20 +1,17 @@
 import { useState } from 'react'
-import { Button, Table, Space, Modal, Form, Input, InputNumber, Select, message } from 'antd'
+import { useNavigate } from 'react-router-dom'
+import { Button, Table, Space, Modal, Form, Input, InputNumber, Select, message, Spin } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
-
-interface Project {
-  id: string
-  name: string
-  target_company_id: string
-  year_start: number
-  year_end: number
-  status: string
-  created_at: string
-}
+import { useProjects, useCreateProject } from '../hooks/useProjects'
+import type { Project } from '../services/project'
 
 export default function ProjectList() {
+  const navigate = useNavigate()
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [form] = Form.useForm()
+
+  const { data: projectsData, isLoading } = useProjects()
+  const createProject = useCreateProject()
 
   const columns = [
     { title: '项目名称', dataIndex: 'name', key: 'name' },
@@ -35,14 +32,17 @@ export default function ProjectList() {
 
   const handleCreate = async (values: any) => {
     try {
-      // TODO: 调用创建项目 API
-      console.log('创建项目:', values)
+      await createProject.mutateAsync(values)
       message.success('项目创建成功')
       setIsModalOpen(false)
       form.resetFields()
     } catch (error) {
       message.error('创建失败')
     }
+  }
+
+  if (isLoading) {
+    return <Spin size="large" style={{ display: 'block', margin: '50px auto' }} />
   }
 
   return (
@@ -55,13 +55,11 @@ export default function ProjectList() {
 
       <Table
         columns={columns}
-        // dataSource={projects}
+        dataSource={projectsData?.items || []}
         rowKey="id"
         onRow={(record) => ({
-          onClick: () => {
-            // TODO: 跳转到项目详情
-            console.log('点击项目:', record.id)
-          },
+          onClick: () => navigate(`/projects/${record.id}`),
+          style: { cursor: 'pointer' },
         })}
       />
 
@@ -70,6 +68,7 @@ export default function ProjectList() {
         open={isModalOpen}
         onCancel={() => setIsModalOpen(false)}
         onOk={() => form.submit()}
+        confirmLoading={createProject.isPending}
       >
         <Form form={form} layout="vertical" onFinish={handleCreate}>
           <Form.Item
