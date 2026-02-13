@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Typography, Card, Button, Space, Progress, Table, Spin, message, Modal } from 'antd'
-import { ArrowLeft, CloudDownloadOutlined, FileSearchOutlined, EyeOutlined } from '@ant-design/icons'
+import { Typography, Card, Button, Space, Progress, Table, Spin, message, Modal, Tag } from 'antd'
+import { ArrowLeft, CloudDownloadOutlined, FileSearchOutlined, EyeOutlined, DatabaseOutlined } from '@ant-design/icons'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useProject, useProjectDocuments, useCrawlDocuments } from '../hooks/useProjects'
 import { useProjectDocuments as useDocs } from '../hooks/useDocuments'
@@ -28,16 +28,16 @@ export default function ProjectDetail() {
       dataIndex: 'parse_status',
       key: 'parse_status',
       render: (status: string) => {
-        const statusMap: Record<string, { text: string; percent: number }> = {
-          pending: { text: '待解析', percent: 0 },
-          parsing: { text: '解析中', percent: 50 },
-          parsed: { text: '已完成', percent: 100 },
-          failed: { text: '失败', percent: 0 },
+        const statusMap: Record<string, { text: string; color: string; percent: number }> = {
+          pending: { text: '待解析', color: 'default', percent: 0 },
+          parsing: { text: '解析中', color: 'processing', percent: 50 },
+          parsed: { text: '已完成', color: 'success', percent: 100 },
+          failed: { text: '失败', color: 'error', percent: 0 },
         }
-        const { text, percent } = statusMap[status] || { text: status, percent: 0 }
+        const { text, color, percent } = statusMap[status] || { text: status, color: 'default', percent: 0 }
         return (
           <Space>
-            <span>{text}</span>
+            <Tag color={color}>{text}</Tag>
             {status === 'parsing' && <Progress percent={percent} size="small" />}
           </Space>
         )
@@ -47,14 +47,25 @@ export default function ProjectDetail() {
       title: '操作',
       key: 'action',
       render: (_: any, record: Document) => (
-        <Button
-          type="link"
-          icon={<EyeOutlined />}
-          onClick={() => handlePreview(record)}
-          disabled={!record.file_path}
-        >
-          预览
-        </Button>
+        <Space>
+          <Button
+            type="link"
+            icon={<EyeOutlined />}
+            onClick={() => handlePreview(record)}
+            disabled={!record.file_path}
+          >
+            预览
+          </Button>
+          {record.parse_status === 'parsed' && (
+            <Button
+              type="link"
+              icon={<DatabaseOutlined />}
+              onClick={() => navigate(`/projects/${projectId}/data-preview`)}
+            >
+              数据
+            </Button>
+          )}
+        </Space>
       ),
     },
   ]
@@ -73,7 +84,6 @@ export default function ProjectDetail() {
 
   const handlePreview = (document: Document) => {
     if (document.file_path) {
-      // TODO: 获取 PDF 预览 URL
       setPreviewFileUrl(`/api/v1/documents/${document.id}/preview`)
       setPreviewModalOpen(true)
     }
@@ -82,6 +92,8 @@ export default function ProjectDetail() {
   if (projectLoading || docsLoading) {
     return <Spin size="large" style={{ display: 'block', margin: '50px auto' }} />
   }
+
+  const hasParsedData = documentsData?.items.some((doc: Document) => doc.parse_status === 'parsed')
 
   return (
     <div>
@@ -97,6 +109,14 @@ export default function ProjectDetail() {
         >
           抓取年报
         </Button>
+        {hasParsedData && (
+          <Button
+            icon={<DatabaseOutlined />}
+            onClick={() => navigate(`/projects/${projectId}/data-preview`)}
+          >
+            数据预览
+          </Button>
+        )}
         <Button icon={<FileSearchOutlined />} disabled>
           生成报告
         </Button>

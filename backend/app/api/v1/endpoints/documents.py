@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from app.core.database import get_db
 from app.models.document import Document
+from app.models.fact import Fact
 from app.schemas.document import (
     DocumentResponse,
     DocumentListResponse,
@@ -92,7 +93,6 @@ async def crawl_documents(
     db: AsyncSession = Depends(get_db),
 ):
     """触发文档抓取"""
-    # TODO: 实现文档抓取任务调度
     from app.services.crawler.tasks import crawl_annual_reports
 
     task = crawl_annual_reports.delay(
@@ -113,7 +113,6 @@ async def parse_document(
     db: AsyncSession = Depends(get_db),
 ):
     """触发文档解析"""
-    # TODO: 实现文档解析任务调度
     from app.services.parser.tasks import parse_annual_report
 
     task = parse_annual_report.delay(document_id=document_id)
@@ -137,3 +136,80 @@ async def upload_document(
         "content_type": file.content_type,
         "message": "上传成功",
     }
+
+
+@router.get("/project/{project_id}/facts")
+async def get_project_facts(
+    project_id: str,
+    db: AsyncSession = Depends(get_db),
+):
+    """获取项目 Fact 数据"""
+    result = await db.execute(
+        select(Fact).where(Fact.company_id == project_id).order_by(Fact.period, Fact.metric_id)
+    )
+    facts = result.scalars().all()
+
+    return {
+        "items": [
+            {
+                "id": f.id,
+                "company_id": f.company_id,
+                "document_id": f.document_id,
+                "period": f.period,
+                "metric_id": f.metric_id,
+                "value": f.value,
+                "unit": f.unit,
+                "currency": f.currency,
+                "statement_type": f.statement_type,
+                "source_page": f.source_page,
+                "source_table_anchor": f.source_table_anchor,
+                "is_locked": f.is_locked,
+            }
+            for f in facts
+        ],
+        "total": len(facts),
+    }
+
+
+@router.get("/project/{project_id}/metrics")
+async def get_project_metrics(
+    project_id: str,
+    db: AsyncSession = Depends(get_db),
+):
+    """获取项目指标数据"""
+    # 获取所有 Fact
+    result = await db.execute(
+        select(Fact).where(Fact.company_id == project_id).order_by(Fact.period)
+    )
+    facts = result.scalars().all()
+
+    # 计算指标
+    from app.services.analytics.calculator import MetricsCalculator
+    from app.services.analytics.metrics import metric_registry
+
+    calculator = MetricsCalculator(metric_registry)
+
+    # 获取所有期间
+    periods = sorted(set(f.period for f in facts))
+    metrics_data = {}
+
+    if periods:
+        # 计算最新期间的指标
+        latest_period = periods[-1]
+        metrics = calculator.calculate_metrics(facts, latest_period)
+
+        for metric_id, metric_result in metrics.items():
+            metric_def = metric_registry.get_metric(metric_id)
+            if metric_def:
+                metrics_data[metric_id] = {
+                    "metric_id": metric_id,
+                    "name": metric_def.name,
+                    "category": metric_def.category,
+                    "value": metric_result.value,
+                    "unit": metric_def.unit,
+                    "formula": metric_result.formula,
+                    "sources": metric_result.sources,
+                    "error": metric_result.error,
+                }
+
+    return metrics_data
